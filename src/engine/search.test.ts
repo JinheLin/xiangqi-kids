@@ -27,7 +27,7 @@ describe('search legality matches the teaching rules', () => {
   });
 });
 describe('graded search', () => {
-  it('finds a quiet forced mate in three plies that the former two-ply companion misses', () => {
+  it('finds a quiet forced mate from the attack-and-defense level up', () => {
     const original = [p('general', 'red', 4, 9), p('general', 'black', 5, 1), p('pawn', 'red', 4, 5), p('rook', 'red', 6, 0), p('rook', 'red', 1, 4)];
     for (const side of ['red', 'black'] as Side[]) {
       const board = side === 'red' ? original : original.map(piece => ({ ...piece, side: opposite(piece.side), y: 9 - piece.y }));
@@ -39,17 +39,18 @@ describe('graded search', () => {
         });
       };
       expect(forcesMate(choosePracticeMove(board, side)!)).toBe(false);
-      for (const level of ['medium', 'hard'] as const) {
+      expect(forcesMate(searchBestMove(board, side, 'easy', limits).move!)).toBe(false);
+      for (const level of ['intermediate', 'medium', 'medium-plus', 'hard'] as const) {
         const result = searchBestMove(board, side, level, { ...limits, maxDepth: 3 });
         expect(result.score).toBe(99997); expect(forcesMate(result.move!)).toBe(true);
       }
     }
   });
-  it('entry and higher levels avoid a poisoned capture that tempts the first level', () => {
+  it('the first added level already sees the immediate reply to a poisoned capture', () => {
     const board = [p('general', 'red', 4, 9), p('general', 'black', 4, 0), p('pawn', 'red', 4, 5), p('rook', 'red', 0, 8), p('pawn', 'black', 0, 5), p('rook', 'black', 0, 0)];
     const poisoned = '0,8-0,5';
     expect(key(searchBestMove(board, 'red', 'starter', limits).move!)).toBe(poisoned);
-    for (const level of ['easy', 'medium', 'hard'] as const) expect(key(searchBestMove(board, 'red', level, limits).move!)).not.toBe(poisoned);
+    for (const { id } of difficulties.slice(1)) expect(key(searchBestMove(board, 'red', id, limits).move!)).not.toBe(poisoned);
   });
   it.each(difficulties)('$title chooses a legal move without changing the board', level => {
     const board = initialBoard(), before = JSON.stringify(board);

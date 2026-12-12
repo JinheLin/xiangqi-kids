@@ -1,6 +1,8 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { STORAGE_KEY } from '../src/progress';
+import { difficulties } from '../src/engine/difficulty';
+import type { Difficulty } from '../src/engine/difficulty';
 import { applyMove, initialBoard, validateMove } from '../src/engine/xiangqi';
 import type { ComputerRequest } from '../src/engine/ai.worker';
 import type { SearchResult } from '../src/engine/search';
@@ -10,9 +12,9 @@ const view = (page: Page) => page.locator('.app-view:not([hidden])');
 const level = (page: Page) => view(page).getByLabel('陪练难度', { exact: true });
 const count = (page: Page, steps: number) => view(page).getByText(`已走 ${steps} 步`, { exact: true });
 const square = (page: Page, point: string) => view(page).getByTestId(`square-${point}`);
-async function setup(page: Page) {
-  await page.addInitScript(key => {
-    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ version: 1, completed: {}, voice: false, sound: false }));
+async function setup(page: Page, savedDifficulty?: Difficulty) {
+  await page.addInitScript(({ key, savedDifficulty }) => {
+    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ version: 1, completed: {}, voice: false, sound: false, difficulty: savedDifficulty }));
     const probe: Probe = { sent: [], results: [], terminated: 0 }; (window as unknown as ProbeWindow).__aiProbe = probe;
     const NativeWorker = window.Worker;
     window.Worker = class extends NativeWorker {
@@ -20,23 +22,34 @@ async function setup(page: Page) {
       postMessage(message: ComputerRequest) { probe.sent.push(message); super.postMessage(message); }
       terminate() { probe.terminated++; super.terminate(); }
     };
-  }, STORAGE_KEY);
+  }, { key: STORAGE_KEY, savedDifficulty });
   await page.goto('/#/practice');
 }
 async function firstMove(page: Page) { await square(page, '0-6').click(); await square(page, '0-5').click(); }
 const probe = (page: Page) => page.evaluate(() => (window as unknown as ProbeWindow).__aiProbe);
 
-test('all four levels use a real search worker, produce legal replies and save the choice', async ({ page }, info) => {
-  await setup(page);
-  for (const id of ['starter', 'easy', 'medium', 'hard']) {
-    await level(page).selectOption(id); await firstMove(page);
+test('all eight levels use a real search worker and save adjacent changes', async ({ page, isMobile }, info) => {
+  await setup(page, 'easy');
+  await expect(level(page)).toHaveValue('easy');
+  const down = page.getByRole('button', { name: '降低一级难度' });
+  const up = page.getByRole('button', { name: '提高一级难度' });
+  const press = (button: typeof up) => isMobile ? button.tap() : button.click();
+  await press(down);
+  await expect(level(page)).toHaveValue('starter-plus');
+  await press(down);
+  await expect(down).toBeDisabled();
+  for (const [index, { id, depth }] of difficulties.entries()) {
+    if (index) await press(up);
+    await expect(level(page)).toHaveValue(id);
+    await firstMove(page);
     await expect(count(page, 2)).toBeVisible({ timeout: 9_000 });
     const result = (await probe(page)).results.at(-1)!;
     expect(validateMove(applyMove(initialBoard(), { from: { x: 0, y: 6 }, to: { x: 0, y: 5 } }), result.move!, 'black').ok).toBe(true);
     expect((await probe(page)).sent.at(-1)!.difficulty).toBe(id);
-    expect(result.depth).toBeGreaterThanOrEqual(id === 'medium' || id === 'hard' ? 3 : 1);
+    expect(result.depth).toBeGreaterThanOrEqual(Math.min(3, depth));
     await page.getByRole('button', { name: '悔棋', exact: true }).click(); await expect(count(page, 0)).toBeVisible();
   }
+  await expect(up).toBeDisabled();
   if (info.project.name.includes('landscape')) {
     await expect(level(page)).toBeInViewport({ ratio: 1 });
     for (const name of ['悔棋', '想想怎么走']) await expect(page.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
@@ -92,18 +105,18 @@ test('worker startup failure explains the fallback and still makes a legal move'
   await page.getByRole('button', { name: '悔棋', exact: true }).click(); await expect(count(page, 0)).toBeVisible();
 });
 
-test('guidance shares the saved level and keeps hints, rewards and undo with a stronger reply', async ({ page }) => {
-  await setup(page); await level(page).selectOption('hard');
+test('guidance shares an intermediate level and keeps hints, rewards and undo', async ({ page }) => {
+  await setup(page); await level(page).selectOption('intermediate');
   await page.getByRole('navigation').getByRole('button', { name: '下指导棋', exact: true }).click();
-  await expect(level(page)).toHaveValue('hard');
+  await expect(level(page)).toHaveValue('intermediate');
   await page.getByRole('group', { name: '指导棋小目标' }).getByRole('button', { name: /练习吃子/ }).click();
   await page.getByRole('button', { name: '开始指导对局' }).click();
   await page.getByRole('button', { name: '给点提示', exact: true }).click();
   await page.getByRole('button', { name: '再给一点提示', exact: true }).click(); await page.getByRole('button', { name: '再给一点提示', exact: true }).click();
   await view(page).locator('.guided-board .square:has(.target-star)').click();
   await expect(count(page, 2)).toBeVisible({ timeout: 9_000 });
-  expect((await probe(page)).sent.at(-1)!.difficulty).toBe('hard');
+  expect((await probe(page)).sent.at(-1)!.difficulty).toBe('intermediate');
   await page.getByRole('button', { name: '悔一步', exact: true }).click();
   await expect(count(page, 0)).toBeVisible();
-  await expect(level(page)).toHaveValue('hard');
+  await expect(level(page)).toHaveValue('intermediate');
 });
