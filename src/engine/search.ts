@@ -168,8 +168,9 @@ const fromTable = (score: number, ply: number) => score > 90_000 ? score - ply :
 
 export function searchBestMove(board: Board, turn: Side, difficulty: Difficulty, options: SearchOptions = {}): SearchResult {
   const level = difficulties.find(item => item.id === difficulty)!;
+  const extensions = 'extensions' in level ? level.extensions : 0;
   const now = options.now || (() => performance.now()), started = now();
-  const deadline = started + Math.max(1, options.timeMs ?? level.timeMs), maxNodes = Math.max(1, options.maxNodes ?? level.nodes), maxDepth = Math.max(1, Math.min(8, options.maxDepth ?? level.depth));
+  const deadline = started + Math.max(1, options.timeMs ?? level.timeMs), maxNodes = Math.max(1, options.maxNodes ?? level.nodes), maxDepth = Math.max(1, Math.min(12, options.maxDepth ?? level.depth));
   const position = new Position(board), side = color(turn), rootKey = position.key(side), table = new Map<string, Entry>(), repetitions = new Map<string, number>(), historyScores = new Int32Array(8100), killers: number[][] = [];
   const past = [...(options.history || [])];
   if (past.length && new Position(past.at(-1)!.board).key(color(past.at(-1)!.turn)) === rootKey) past.pop();
@@ -185,32 +186,49 @@ export function searchBestMove(board: Board, turn: Side, difficulty: Difficulty,
     return moves.sort((a, b) => priority(b) - priority(a));
     function priority(move: number) { return move === best ? 10_000_000 : rank(move) + (killers[ply]?.includes(move) ? 500_000 : 0); }
   };
-  function visit(current: number, depth: number, alpha: number, beta: number, ply: number, quiet: number): number {
+  function visit(current: number, depth: number, alpha: number, beta: number, ply: number, quiet: number, extra = extensions): number {
     tick();
     const key = position.key(current), seen = repetitions.get(key) || 0;
     if (seen >= 2) return 0;
     repetitions.set(key, seen + 1);
     try {
       const check = position.inCheck(current), originalAlpha = alpha;
+      if (check && extra > 0) { depth++; extra--; }
       const atHorizon = depth <= 0;
       const cached = !atHorizon && !seen ? table.get(key) : undefined;
       if (cached && cached.depth >= depth) {
         const score = fromTable(cached.score, ply);
         if (cached.flag === 'exact' || (cached.flag === 'lower' && score >= beta) || (cached.flag === 'upper' && score <= alpha)) return score;
       }
+      let standing = -INF;
       if (atHorizon) {
         if (!position.legal(current, false, true).length) return -MATE + ply;
-        const standing = position.evaluate(current);
+        standing = position.evaluate(current);
         if (ply >= 28 || (quiet <= 0 && (!check || quiet <= -2))) return standing;
         if (!check) { if (standing >= beta) return standing; alpha = Math.max(alpha, standing); }
       }
-      const moves = sort(position.legal(current, atHorizon && !check), cached?.move, ply);
-      if (!moves.length) return atHorizon && !check ? alpha : -MATE + ply;
-      let best = -INF, bestMove = moves[0];
+      // Validate lazily so a cutoff skips the remaining legality checks.
+      const moves = sort(position.pseudo(current, atHorizon && !check), cached?.move, ply);
+      let best = -INF, bestMove = -1, searched = 0;
       for (const move of moves) {
         const captured = position.make(move);
+        if (position.inCheck(current)) { position.unmake(move, captured); continue; }
         let score: number;
-        try { score = -visit(-current, depth - 1, -beta, -alpha, ply + 1, atHorizon ? quiet - 1 : quiet); }
+        try {
+          const nextQuiet = atHorizon ? quiet - 1 : quiet;
+          if (extensions && !atHorizon && searched > 0) {
+            // Probe alternatives with a null window. Only reduce late quiet
+            // moves, and verify any improvement at full depth before pruning.
+            const reduce = depth >= 3 && searched >= 4 && !captured && !check &&
+              !killers[ply]?.includes(move) && !position.inCheck(-current);
+            score = -visit(-current, depth - (reduce ? 2 : 1), -alpha - 1, -alpha, ply + 1, nextQuiet, extra);
+            if (score > alpha && (reduce || score < beta))
+              score = -visit(-current, depth - 1, -beta, -alpha, ply + 1, nextQuiet, extra);
+          } else {
+            score = -visit(-current, depth - 1, -beta, -alpha, ply + 1, nextQuiet, extra);
+          }
+          searched++;
+        }
         finally { position.unmake(move, captured); }
         if (score > best) { best = score; bestMove = move; }
         alpha = Math.max(alpha, score);
@@ -219,8 +237,9 @@ export function searchBestMove(board: Board, turn: Side, difficulty: Difficulty,
           break;
         }
       }
+      if (!searched && (!atHorizon || check)) return -MATE + ply;
       // Quiet positions can keep the stand-pat score rather than capture.
-      if (atHorizon && !check) best = Math.max(best, originalAlpha, position.evaluate(current));
+      if (atHorizon && !check) best = Math.max(best, originalAlpha, standing);
       if (!atHorizon && !seen && table.size < 100_000) table.set(key, { depth, score: toTable(best, ply), move: bestMove, flag: best <= originalAlpha ? 'upper' : best >= beta ? 'lower' : 'exact' });
       return best;
     } finally { if (seen) repetitions.set(key, seen); else repetitions.delete(key); }

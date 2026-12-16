@@ -46,6 +46,28 @@ describe('graded search', () => {
       }
     }
   });
+  it('levels 9–12 find a seven-ply rook and horse win missed by level 8', () => {
+    const board = [p('general', 'red', 3, 9), p('general', 'black', 4, 0), p('rook', 'red', 6, 2),
+      p('horse', 'red', 5, 0), p('pawn', 'black', 8, 8)];
+    const old = searchBestMove(board, 'red', 'hard', limits);
+    expect(old.score).toBeLessThan(90000);
+    for (const { id } of difficulties.slice(8)) {
+      // Verify every defensive branch using the independent teaching rules.
+      function win(position: Board, remaining: number) {
+        const result = searchBestMove(position, 'red', id, limits);
+        if (remaining === 7) {
+          expect(result.score).toBe(99993);
+          expect(result.move).not.toEqual(old.move);
+        }
+        expect(validateMove(position, result.move!, 'red').ok).toBe(true);
+        const next = applyMove(position, result.move!);
+        if (getOutcome(next, 'black').winner === 'red') return;
+        expect(remaining).toBeGreaterThan(1);
+        for (const reply of legalMoves(next, 'black')) win(applyMove(next, reply), remaining - 2);
+      }
+      win(board, 7);
+    }
+  });
   it('the first added level already sees the immediate reply to a poisoned capture', () => {
     const board = [p('general', 'red', 4, 9), p('general', 'black', 4, 0), p('pawn', 'red', 4, 5), p('rook', 'red', 0, 8), p('pawn', 'black', 0, 5), p('rook', 'black', 0, 0)];
     const poisoned = '0,8-0,5';

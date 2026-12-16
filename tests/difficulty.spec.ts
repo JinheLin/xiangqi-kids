@@ -28,7 +28,7 @@ async function setup(page: Page, savedDifficulty?: Difficulty) {
 async function firstMove(page: Page) { await square(page, '0-6').click(); await square(page, '0-5').click(); }
 const probe = (page: Page) => page.evaluate(() => (window as unknown as ProbeWindow).__aiProbe);
 
-test('all eight levels use a real search worker and save adjacent changes', async ({ page, isMobile }, info) => {
+test('all twelve levels use a real search worker and save adjacent changes', async ({ page, isMobile }, info) => {
   await setup(page, 'easy');
   await expect(level(page)).toHaveValue('easy');
   const down = page.getByRole('button', { name: '降低一级难度' });
@@ -42,7 +42,7 @@ test('all eight levels use a real search worker and save adjacent changes', asyn
     if (index) await press(up);
     await expect(level(page)).toHaveValue(id);
     await firstMove(page);
-    await expect(count(page, 2)).toBeVisible({ timeout: 9_000 });
+    await expect(count(page, 2)).toBeVisible({ timeout: 13_000 });
     const result = (await probe(page)).results.at(-1)!;
     expect(validateMove(applyMove(initialBoard(), { from: { x: 0, y: 6 }, to: { x: 0, y: 5 } }), result.move!, 'black').ok).toBe(true);
     expect((await probe(page)).sent.at(-1)!.difficulty).toBe(id);
@@ -55,7 +55,7 @@ test('all eight levels use a real search worker and save adjacent changes', asyn
     for (const name of ['悔棋', '想想怎么走']) await expect(page.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
     await page.screenshot({ path: info.outputPath('difficulty-pad3.png') });
   }
-  await page.reload(); await expect(level(page)).toHaveValue('hard');
+  await page.reload(); await expect(level(page)).toHaveValue('master');
 });
 
 test('undo, two players and restarting terminate active searches and never apply stale replies', async ({ page }) => {
