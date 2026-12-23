@@ -1,0 +1,137 @@
+.flip-page { padding-bottom: 32px; }
+.flip-heading, .flip-score, .flip-tools, .flip-status, .flip-teacher {
+  display: flex; align-items: center; gap: 14px;
+}
+.flip-heading { margin: 28px 0 20px; }
+.flip-heading h1 { font-size: 30px; margin-right: auto; }
+.flip-heading small { font-size: 13px; color: #75856a; margin-left: 8px; vertical-align: middle; font-weight: 500; }
+.flip-heading .mode-switch button { font-size: 14px; min-height: 42px; color: #56694e; }
+.flip-layout { display: grid; grid-template-columns: minmax(0, 1fr) clamp(292px, 28%, 360px); gap: 24px; align-items: start; }
+.flip-card, .flip-rules {
+  background: var(--paper); border-radius: 22px; border: 1px solid #e1e5d4; padding: 22px;
+  box-shadow: 0 4px 12px #455a3210;
+}
+.flip-score { font-size: 15px; margin-bottom: 16px; gap: 6px; }
+.flip-score > span { display: flex; align-items: center; gap: 9px; font-weight: 600; padding: 7px 12px; border-radius: 10px; }
+.flip-score .red { color: #ac4430; }
+.flip-score .black { color: #313e3d; }
+.flip-score .red[data-turn=true] { background: #fce9df; }
+.flip-score .black[data-turn=true] { background: #e3eae4; }
+.flip-score small { margin-left: auto; color: #647459; font-variant-numeric: tabular-nums; }
+.flip-frame {
+  padding: clamp(7px, 1vw, 14px); background: linear-gradient(135deg,#f7d89c,#e2b578);
+  border: 1px solid #cc9e61; box-shadow: inset 0 2px 2px #fff5c5, 0 4px #b88c57; border-radius: 16px;
+}
+.flip-grid {
+  display: grid; grid-template-columns: repeat(8, 1fr); background: #a27b4c;
+  gap: 1px; border: 1px solid #a27b4c; border-radius: 7px; overflow: hidden;
+  touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.flip-cell {
+  position: relative; display: grid; place-items: center; container-type: inline-size;
+  padding: 0; border: 0; background: #f9e1b3; min-width: 0; aspect-ratio: 1;
+}
+.flip-cell:nth-child(odd) { background: #f7dca8; }
+.flip-cell:focus-visible { outline-offset: -4px; outline-color: #1d6558; }
+.flip-cell[data-last=true] { background: #f4bd5c; }
+.flip-cell[aria-pressed=true] { background: #9bc392; box-shadow: inset 0 0 0 3px #457852; }
+.flip-disc {
+  display: grid; place-items: center; position: relative; width: 84%; aspect-ratio: 1; border-radius: 50%;
+  color: #283933; background: linear-gradient(150deg,#fff6d9, #ffe6ae);
+  font: 700 51cqw/1 "Kaiti SC", KaiTi, serif; padding-bottom: 2%;
+  border: 1px solid #b3894b; box-shadow: inset 0 2px 0 #fffad9, 0 3px 0 #b4884e, 0 4px 5px #6746205c;
+}
+.flip-disc::before { content: ''; position: absolute; inset: 7%; border: max(1px, 2cqw) solid; border-radius: 50%; opacity: .76; }
+.flip-disc.red { color: #b63724; }
+.flip-disc.back {
+  background: radial-gradient(ellipse at 40% 22%, #527d61, #285441);
+  color: #e9d69e; border-color: #325a40; box-shadow: inset 0 2px 0 #8da786, 0 3px 0 #254732, 0 4px 5px #53381c66;
+}
+.flip-disc.back svg { width: 62%; }
+.flip-disc.back::before { border-width: 1px; }
+.flip-cell[data-possible=true]::after {
+  content: ''; position: absolute; width: 22%; aspect-ratio: 1; border-radius: 50%; background: #467246;
+  box-shadow: 0 0 0 5px #618e5229;
+}
+.flip-cell[data-possible=true]:has(.flip-disc)::after {
+  width: 89%; background: transparent; border: max(2px, 4cqw) dashed #ac4526; box-shadow: none;
+}
+.flip-star { position: absolute; z-index: 1; top: 0; right: 0; color: #ffe582; font-size: 34cqw; line-height: 1; text-shadow: 0 1px 3px #735511; -webkit-text-stroke: 1px #a8630e; }
+@media (prefers-reduced-motion: no-preference) {
+  .flip-disc.revealed { animation: uncover .32s ease-out; }
+  @keyframes uncover { from { transform: perspective(250px) rotateY(90deg); } to { transform: perspective(250px) rotateY(0); } }
+}
+@media (hover: hover) {
+  .flip-cell[aria-disabled=false]:hover .flip-disc { translate: 0 -2px; }
+}
+.flip-status { margin: 20px 0 14px; padding: 12px 16px; min-height: 62px; border-radius: 12px; background: #eef3e5; line-height: 1.65; font-size: 14px; }
+.flip-status strong { flex-shrink: 0; font-size: 16px; color: #386246; }
+.flip-tools { gap: 10px; }
+.flip-tools .btn { flex: 1; padding: 8px; min-height: 48px; }
+.flip-teacher { padding-bottom: 16px; border-bottom: 1px solid var(--line); gap: 10px; }
+.flip-teacher .horse-art.small { position: static; width: 68px; height: 68px; }
+.flip-teacher h2 { font-size: 20px; }
+.flip-rules p { font-size: 14px; color: #536650; line-height: 1.85; }
+.flip-rules h3 { font-size: 16px; margin: 20px 0 7px; }
+.flip-ranks { display: flex; gap: 4px; margin: 12px 0; }
+.flip-ranks span { flex: 1; border-radius: 18px; padding: 6px 0; background: #fbefd6; text-align: center; line-height: 1.6; }
+.flip-ranks b { display: block; }
+.flip-ranks b:first-child { color: #ae4028; }
+.flip-rules details { border-top: 1px solid var(--line); margin-top: 12px; }
+.flip-rules summary { cursor: pointer; font-weight: 600; font-size: 15px; padding: 16px 0 4px; min-height: 48px; }
+@media (any-pointer: coarse) and (orientation: landscape) and (min-width: 900px) {
+  .flip-heading { margin: 10px 0; }
+  .flip-heading h1 { font-size: 24px; }
+  .flip-layout { gap: 16px; grid-template-columns: minmax(0, 1fr) 29%; }
+  .flip-card, .flip-rules { padding: 16px; }
+  .flip-score { margin-bottom: 10px; }
+  .flip-status { margin: 16px 0 10px; min-height: 54px; padding: 8px 12px; }
+  .flip-teacher .horse-art.small { width: 52px; height: 52px; }
+  .flip-frame { max-width: max(480px, calc(200dvh - 550px)); margin-inline: auto; }
+}
+@media (orientation: portrait), (max-width: 899px) {
+  .flip-layout { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .flip-heading { margin: 12px 0; gap: 8px; flex-wrap: wrap; }
+  .flip-heading h1 { font-size: 22px; }
+  .flip-card { padding: 12px; }
+}
+@media (orientation: portrait) {
+  .flip-grid { grid-template-columns: repeat(4, 1fr); }
+  .flip-frame { width: min(100%, max(206px, calc(50dvh - 177px))); margin-inline: auto; }
+  .board-focused .flip-frame { width: min(100%, max(240px, calc(50dvh - 114px))); }
+}
+@media (orientation: portrait) and (min-width: 700px) {
+  .flip-layout { grid-template-columns: minmax(0, 1fr) minmax(250px, 38%); }
+  .flip-rules { padding: 15px; }
+  .flip-frame { width: min(100%, max(240px, calc(50dvh - 212px))); }
+  .board-focused .flip-frame { width: min(100%, max(260px, calc(50dvh - 150px))); }
+}
+@media (max-width: 699px) {
+  .flip-page { width: calc(100% - 20px); }
+  .flip-heading { margin: 6px 0; gap: 5px; }
+  .flip-heading small { display: none; }
+  .flip-heading .mode-switch { width: auto; padding: 2px; }
+  .flip-heading .mode-switch button, .flip-heading .focus-button { font-size: 12px; gap: 4px; padding: 6px; white-space: nowrap; min-height: 44px; }
+  .flip-heading .play-controls { gap: 4px; }
+  .flip-heading .sound-toggle span, .flip-heading .sound-toggle small { display: none; }
+  .board-focused .flip-heading h1 { display: none; }
+  .flip-heading .play-controls { margin-left: auto; }
+  .flip-score { font-size: 12px; gap: 0; margin-bottom: 6px; }
+  .flip-score > span { padding: 5px 6px; gap: 5px; }
+  .flip-score small { font-size: 11px; }
+  .flip-status { padding: 7px; gap: 8px; font-size: 12px; min-height: 52px; margin: 12px 0 8px; }
+  .flip-status strong { font-size: 13px; max-width: 68px; }
+  .flip-tools { gap: 6px; }
+  .flip-tools .btn { padding: 6px; font-size: 13px; gap: 5px; }
+}
+/* Keep a full-sized touch target on short phones by putting tools beside the board. */
+@media (orientation: portrait) and (max-height: 775px) and (max-width: 699px) {
+  .flip-page .flip-card { display: grid; grid-template-columns: minmax(0, 1fr) 74px; padding: 5px; column-gap: 6px; }
+  .flip-score, .flip-status { grid-column: 1 / -1; }
+  .flip-score { margin-bottom: 2px; }
+  .flip-tools { grid-area: 2 / 2; flex-direction: column; justify-content: center; }
+  .flip-tools .btn { flex: none; width: 100%; padding: 4px; flex-direction: column; min-height: 68px; }
+  .flip-status { margin: 7px 0 0; padding: 4px; min-height: 44px; }
+  .flip-frame { width: min(100%, max(197px, calc(50dvh - 141px))); padding: 6px; }
+  .flip-heading { margin: 2px 0; }
+}

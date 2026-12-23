@@ -20,8 +20,8 @@
   .page-width { width: calc(100% - 32px); padding-bottom: 24px; }
   .site-footer { display: none; }
   .storage-warning { flex-shrink: 0; margin: 0; padding: 8px 16px; border-radius: 0; font-size: 12px; }
-  .header-inner .app-nav { position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; height: calc(68px + env(safe-area-inset-bottom)); padding: 5px max(8px, env(safe-area-inset-right)) calc(5px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); margin: 0; width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; background: #fefef9; border-top: 1px solid #dce3d2; box-shadow: 0 -3px 18px #3d573309; }
-  .header-inner .app-nav button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 5px 2px; font-size: 12px; min-height: 54px; border-radius: 12px; }
+  .header-inner .app-nav { position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; height: calc(68px + env(safe-area-inset-bottom)); padding: 5px max(8px, env(safe-area-inset-right)) calc(5px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); margin: 0; width: 100%; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 3px; background: #fefef9; border-top: 1px solid #dce3d2; box-shadow: 0 -3px 18px #3d573309; }
+  .header-inner .app-nav button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 5px 2px; font-size: 11px; min-height: 54px; border-radius: 12px; }
   .header-inner .app-nav button svg { width: 21px; height: 21px; }
   .header-inner .app-nav button.active:after { display: none; }
   .header-inner .app-nav button.active { color: #355d40; background: #eaf0df; }
@@ -50,7 +50,7 @@
   .app-shell { padding: 0 0 0 calc(88px + env(safe-area-inset-left)); }
   .site-header { margin-left: calc(-88px - env(safe-area-inset-left)); }
   .header-inner { width: calc(100% - 40px); }
-  .header-inner .app-nav { top: calc(57px + env(safe-area-inset-top)); bottom: 0; right: auto; height: auto; width: calc(88px + env(safe-area-inset-left)); padding: 16px 8px max(12px, env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left)); display: flex; flex-direction: column; gap: 14px; border-top: 0; border-right: 1px solid #dce3d2; box-shadow: none; }
+  .header-inner .app-nav { top: calc(57px + env(safe-area-inset-top)); bottom: 0; right: auto; height: auto; width: calc(88px + env(safe-area-inset-left)); padding: 16px 8px max(12px, env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left)); display: flex; flex-direction: column; gap: clamp(4px, 1.6dvh, 14px); overflow-y: auto; border-top: 0; border-right: 1px solid #dce3d2; box-shadow: none; }
   .header-inner .app-nav button { width: 100%; flex: 0 0 auto; min-height: 74px; padding: 12px 4px; gap: 8px; }
   .page-width { width: calc(100% - 32px); }
   .lesson-page, .practice-page { height: 100%; display: flex; flex-direction: column; padding: 8px 0; }
@@ -211,4 +211,15 @@
   .guide-copy > p { font-size: 16px; line-height: 1.9; color: #748069; }
   .guide-copy .guide-memory { margin: 20px 0; padding-top: 18px; }
   .guide-detail > .btn { flex-shrink: 0; margin-top: 16px; min-height: 52px; font-size: 15px; }
+}
+
+/* Six destinations share the bottom bar on phones and the rail on tablets. */
+@media (max-width: 360px) {
+  .header-inner .app-nav button { font-size: 10px; }
+  .header-inner { gap: 4px; width: calc(100% - 20px); }
+}
+@media (min-width: 901px) and (max-width: 1240px) and (not (any-pointer: coarse)) {
+  .header-inner { gap: 12px; width: calc(100% - 40px); }
+  .header-inner .app-nav { gap: 2px; }
+  .header-inner .app-nav button { padding: 10px 5px; font-size: 12px; gap: 4px; }
 }

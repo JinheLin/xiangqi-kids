@@ -8,6 +8,7 @@ import { FullscreenButton } from './components/FullscreenButton';
 import { isTabletWorkspace } from './workspace';
 import { HorseArt, Icon, ProgressRing, Stars } from './components/Art';
 import { LessonPlayer } from './components/LessonPlayer';
+import { Banqi } from './components/Banqi';
 import { Practice } from './components/Practice';
 import { GuidedGame } from './components/GuidedGame';
 import { VersionInfo } from './components/VersionInfo';
@@ -20,7 +21,7 @@ import { legalMoves } from './engine/xiangqi';
 import type { Board, PieceType } from './engine/xiangqi';
 
 type Navigate = (route: string) => void;
-const navItems = [{ route: '/learn', title: '学习地图', icon: 'book' }, { route: '/guided', title: '下指导棋', icon: 'hint' }, { route: '/practice', title: '自由练习', icon: 'flag' }, { route: '/pieces', title: '棋子图鉴', icon: 'grid' }, { route: '/progress', title: '我的成长', icon: 'trophy' }];
+const navItems = [{ route: '/learn', title: '学习地图', icon: 'book' }, { route: '/guided', title: '下指导棋', icon: 'hint' }, { route: '/practice', title: '自由练习', icon: 'flag' }, { route: '/flip', title: '翻棋', icon: 'flip' }, { route: '/pieces', title: '棋子图鉴', icon: 'grid' }, { route: '/progress', title: '我的成长', icon: 'trophy' }];
 const readRoute = () => window.location.hash.slice(1) || '/learn';
 function readInitial() {
   try { return { progress: parseProgress(localStorage.getItem(STORAGE_KEY)), available: true }; }
@@ -132,6 +133,7 @@ export default function App() {
     {(visited.has('/learn') || (!lesson && primaryRoute === '/learn')) && <AppView name="/learn" active={!lesson && primaryRoute === '/learn'}><LearningMap progress={progress} navigate={navigate} /></AppView>}
     {(visited.has('/guided') || route === '/guided') && <AppView name="/guided" active={route === '/guided'}><GuidedGame key={guideRevision} active={route === '/guided'} voice={progress.voice} onVoiceChange={voice => setProgress(old => ({ ...old, voice }))} onAward={awardGuide} difficulty={progress.difficulty} onDifficultyChange={changeDifficulty} /></AppView>}
     {(visited.has('/practice') || route === '/practice') && <AppView name="/practice" active={route === '/practice'}><Practice active={route === '/practice'} difficulty={progress.difficulty} onDifficultyChange={changeDifficulty} /></AppView>}
+    {(visited.has('/flip') || route === '/flip') && <AppView name="/flip" active={route === '/flip'}><Banqi active={route === '/flip'} /></AppView>}
     {(visited.has('/pieces') || route === '/pieces') && <AppView name="/pieces" active={route === '/pieces'}><PieceLibrary progress={progress} navigate={navigate} /></AppView>}
     {(visited.has('/progress') || route === '/progress') && <AppView name="/progress" active={route === '/progress'}><Growth progress={progress} onReset={() => { setProgress(emptyProgress()); setCachedLesson(undefined); setGuideRevision(value => value + 1); }} navigate={navigate} /></AppView>}
     {currentLesson && <AppView key={currentLesson.id} name="lesson" active={isLesson}><LessonPlayer active={isLesson} lesson={currentLesson} voice={progress.voice} onComplete={(id, stars) => { setProgress(old => awardLesson(old, id, stars)); setCachedLesson(undefined); }} navigate={navigate} /></AppView>}

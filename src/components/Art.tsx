@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 
 export function Icon({ name, size = 20, className = '' }: { name: string; size?: number; className?: string }) {
   const paths: Record<string, React.ReactNode> = {
+    flip: <><circle cx="12" cy="12" r="7" /><path d="M4 8C2 9 1 10 1 12c0 5 22 5 22 0 0-2-1-3-3-4M7 12l2 3-3 2" /></>,
     music: <><path d="M9 18V5l11-2v13M9 8l11-2" /><ellipse cx="6" cy="18" rx="3" ry="2" /><ellipse cx="17" cy="16" rx="3" ry="2" /></>,
     'music-off': <><path d="M9 18V9m3-4 8-2v13M9 8l7-1" /><ellipse cx="6" cy="18" rx="3" ry="2" /><path d="m3 3 18 18m-5-7c-3 0-3 4 1 4" /></>,
     expand: <path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5" />,

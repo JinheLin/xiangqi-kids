@@ -49,8 +49,6 @@
 .guided-growth-badges > span { display: inline-flex; align-items: center; gap: 8px; border-radius: 10px; padding: 12px; background: #eff2e7; color: #9aa18d; font-size: 13px; }
 .guided-growth-badges > span.earned { color: #94702d; background: #f8edcf; }
 @media (any-pointer: coarse), (max-width: 900px) {
-  .header-inner .app-nav { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  .header-inner .app-nav button { font-size: 11px; }
   .guide-voice-toggle, .guide-voice-tools .text-btn, .guide-actions .btn, .guide-end { min-height: 48px; }
 }
 @media (any-pointer: coarse) and (min-width: 900px) and (orientation: landscape) {
