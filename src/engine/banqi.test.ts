@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { advance, deal, moveError, outcome, recommend, start } from './banqi';
+import { advance, deal, moveError, outcome, recommend, start, variants } from './banqi';
 import type { Action, Cell, Position, Token } from './banqi';
 import { opposite } from './xiangqi';
 import type { PieceType, Side } from './xiangqi';
@@ -11,17 +11,48 @@ const move = (from: number, to: number): Action => ({ kind: 'move', from, to });
 const flip = (to: number): Action => ({ kind: 'flip', to });
 const pos = (cells: Cell[]): Position => ({ ...start(), cells, first: 'red', turn: 'red', remaining: { red: 1, black: 1 } });
 
-describe('半盘翻棋', () => {
-  it('洗入完整的两副棋子，公开局面不包含暗子身份', () => {
-    const deck = deal();
-    expect(start().cells).toEqual(Array(32).fill('hidden'));
+describe('翻棋', () => {
+  it.each(variants)('$title 洗牌、空格、双方棋数与公开局面一致', ({ id, sets, rows }) => {
+    const deck = deal(id), p = start(deck);
+    expect(deck).toHaveLength(rows * 8);
+    expect(p.cells).toEqual(deck.map(token => token ? 'hidden' : null));
+    expect(p.cells.filter(c => c === 'hidden')).toHaveLength(sets * 32);
+    expect(p.remaining).toEqual({ red: sets * 16, black: sets * 16 });
     for (const side of ['red', 'black']) {
-      const pieces = deck.filter(p => p.side === side);
-      expect(pieces.length).toBe(16);
-      expect(pieces.filter(p => p.type === 'pawn').length).toBe(5);
-      expect(pieces.filter(p => p.type === 'general').length).toBe(1);
+      const pieces = deck.filter(p => p?.side === side);
+      expect(pieces.filter(p => p?.type === 'pawn').length).toBe(5 * sets);
+      expect(pieces.filter(p => p?.type === 'general').length).toBe(sets);
+      for (const type of ['horse', 'cannon', 'rook', 'elephant', 'advisor']) {
+        expect(pieces.filter(p => p?.type === type)).toHaveLength(2 * sets);
+      }
     }
-    expect(deal(() => 0)).not.toEqual(deal(() => 0.99));
+    expect(deal(id, () => 0)).not.toEqual(deal(id, () => 0.99));
+  });
+  it('全盘单副的空位随洗牌变化，不能翻空格，提示只选暗子', () => {
+    const deck = deal('single', () => 0);
+    const p = start(deck);
+    expect(p.cells).not.toEqual(start(deal('single', () => 0.99)).cells);
+    expect(() => advance(p, flip(p.cells.indexOf(null)), deck)).toThrow();
+    const hint = recommend(p, () => 0.5)!;
+    expect(p.cells[hint.to]).toBe('hidden');
+    expect(advance(p, hint, deck).first).toBe(deck[hint.to]!.side);
+  });
+  it('全盘能走过中线、隔暗子跨盘跳吃，最后一格也可走可翻', () => {
+    const deck = deal('double');
+    expect(advance(start(deck), flip(63), deck).cells[63]).toEqual(deck[63]);
+    const cells = Array<Cell>(64).fill(null);
+    cells[31] = red('rook');
+    expect(moveError(cells, 'red', 31, 39)).toBeNull();
+    expect(moveError(cells, 'red', 31, 32)).toBeTruthy();
+    cells[31] = 'hidden';
+    cells[7] = red('cannon');
+    cells[63] = black('general');
+    const p = pos(cells);
+    p.remaining.red = 2;
+    expect(moveError(cells, 'red', 7, 64)).toBeTruthy();
+    expect(recommend(p)).toEqual(move(7, 63));
+    expect(outcome([p, advance(p, move(7, 63), deck)])?.winner).toBe('red');
+    expect(moveError(cells, 'black', 63, 62)).toBeNull();
   });
   it.each(['red', 'black'] as Side[])('第一手翻出 %s 定色，以后翻到任意颜色都换手', side => {
     const deck = [{ side, type: 'horse' as const }, { side, type: 'rook' as const }];
@@ -84,10 +115,10 @@ describe('半盘翻棋', () => {
     expect(recommend(p)).toEqual(move(0, 5));
     expect(recommend(start(), () => 0.5)).toEqual(flip(0));
   });
-  it('双方用提示走完整局，棋数与翻子状态一致', () => {
+  it.each(variants)('$title 双方用提示走完整局，棋数与翻子状态一致', ({ id }) => {
     let seed = 91;
     const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    const deck = deal(random), history = [start()];
+    const deck = deal(id, random), history = [start(deck)];
     while (!outcome(history) && history.length < 400) {
       const p = history.at(-1)!;
       const next = advance(p, recommend(p, random)!, deck);

@@ -1,6 +1,13 @@
 import { initialBoard, opposite } from './xiangqi';
 import type { PieceType, Side } from './xiangqi';
 
+export const variants = [
+  { id: 'half', title: '半盘', rows: 4, sets: 1 },
+  { id: 'single', title: '全盘单副', rows: 8, sets: 1 },
+  { id: 'double', title: '全盘双副', rows: 8, sets: 2 },
+] as const;
+export type Variant = typeof variants[number]['id'];
+export const columns = 8;
 export type Token = { side: Side; type: PieceType };
 export type Cell = Token | 'hidden' | null;
 export type Action = { kind: 'flip'; to: number } | { kind: 'move'; from: number; to: number };
@@ -15,13 +22,16 @@ export interface Position {
 }
 export type Result = { winner: Side; reason: 'empty' | 'blocked' } | { winner: null; reason: 'repetition' | 'quiet' };
 
-export function start(): Position {
-  return { cells: Array<Cell>(32).fill('hidden'), turn: null, first: null, remaining: { red: 16, black: 16 }, quiet: 0 };
-}
+export type Deck = readonly (Token | null)[];
 
-// Keep identities separate from the public position, even after undoing a flip.
-export function deal(random = Math.random): Token[] {
-  const deck = initialBoard().map(({ type, side }) => ({ type, side }));
+// Shuffle empty squares together with the pieces in the single-set full game.
+export function deal(variant: Variant = 'half', random = Math.random): Deck {
+  const { rows, sets } = variants.find(v => v.id === variant)!;
+  const deck: (Token | null)[] = [];
+  for (let n = 0; n < sets; n++) {
+    for (const { side, type } of initialBoard()) deck.push({ type, side });
+  }
+  while (deck.length < rows * columns) deck.push(null);
   for (let i = deck.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1));
     [deck[i], deck[j]] = [deck[j], deck[i]];
@@ -29,21 +39,32 @@ export function deal(random = Math.random): Token[] {
   return deck;
 }
 
+// Only positions, never the private deck, reach the companion or hints.
+export function start(deck: Deck = deal()): Position {
+  const remaining = { red: 0, black: 0 };
+  const cells = deck.map(token => {
+    if (!token) return null;
+    remaining[token.side]++;
+    return 'hidden' as const;
+  });
+  return { cells, turn: null, first: null, remaining, quiet: 0 };
+}
+
 const rank: Record<PieceType, number> = { general: 7, advisor: 6, elephant: 5, rook: 4, horse: 3, cannon: 2, pawn: 1 };
-const inside = (i: number) => Number.isInteger(i) && i >= 0 && i < 32;
-const x = (i: number) => i % 8;
-const y = (i: number) => Math.floor(i / 8);
+const inside = (cells: readonly Cell[], i: number) => Number.isInteger(i) && i >= 0 && i < cells.length;
+const x = (i: number) => i % columns;
+const y = (i: number) => Math.floor(i / columns);
 const distance = (a: number, b: number) => Math.abs(x(a) - x(b)) + Math.abs(y(a) - y(b));
 
 export function moveError(cells: readonly Cell[], turn: Side | null, from: number, to: number): string | null {
-  if (!inside(from) || !inside(to)) return '只能在棋盘里走。';
+  if (!inside(cells, from) || !inside(cells, to)) return '只能在棋盘里走。';
   const piece = cells[from], target = cells[to];
   if (!piece || piece === 'hidden' || piece.side !== turn) return '先选一枚自己翻开的棋子。';
   if (target === 'hidden') return '暗子不能吃。再点一下选中的棋子取消选择，就可以翻棋了。';
   if (target?.side === turn) return '不能吃自己的棋子。';
   if (target && piece.type === 'cannon') {
     if (x(from) !== x(to) && y(from) !== y(to)) return '炮只能横着或竖着跳吃。';
-    const step = Math.sign(to - from) * (x(from) === x(to) ? 8 : 1);
+    const step = Math.sign(to - from) * (x(from) === x(to) ? columns : 1);
     let screens = 0;
     for (let i = from + step; i !== to; i += step) if (cells[i]) screens++;
     return screens === 1 ? null : '炮吃子时，中间要正好隔一枚棋子，暗子也行。';
@@ -60,7 +81,7 @@ function moves(cells: readonly Cell[], turn: Side): Move[] {
   const list: Move[] = [];
   cells.forEach((piece, from) => {
     if (!piece || piece === 'hidden' || piece.side !== turn) return;
-    for (let to = 0; to < 32; to++) {
+    for (let to = 0; to < cells.length; to++) {
       if (moveError(cells, turn, from, to) === null) list.push({ kind: 'move', from, to });
     }
   });
@@ -74,13 +95,14 @@ function moveCells(cells: readonly Cell[], { from, to }: Move) {
   return next;
 }
 
-export function advance(p: Position, action: Action, deck: readonly Token[]): Position {
+export function advance(p: Position, action: Action, deck: Deck): Position {
   const { to } = action;
   if (action.kind === 'flip') {
-    if (!inside(to) || p.cells[to] !== 'hidden' || !deck[to]) throw new Error('这里没有暗子。');
+    const token = deck[to];
+    if (!inside(p.cells, to) || p.cells[to] !== 'hidden' || !token) throw new Error('这里没有暗子。');
     const cells = p.cells.slice();
-    cells[to] = deck[to];
-    const first = p.first ?? deck[to].side;
+    cells[to] = token;
+    const first = p.first ?? token.side;
     return { cells, first, turn: opposite(p.turn ?? first), remaining: p.remaining, quiet: 0, last: action };
   }
   const error = moveError(p.cells, p.turn, action.from, to);
@@ -129,7 +151,7 @@ export function recommend(p: Position, random = Math.random): Action | undefined
     const next = moveCells(cells, move);
     const replies = moves(next, opposite(turn));
     if ((cells[move.to] && p.remaining[opposite(turn)] === 1) || (!next.includes('hidden') && !replies.length)) return move;
-    const nearest = (square: number) => Math.min(12, ...enemies.map(i => distance(i, square)));
+    const nearest = (square: number) => enemies.length ? Math.min(...enemies.map(i => distance(i, square))) : 0;
     const approach = (nearest(move.from) - nearest(move.to)) * 0.1;
     consider(move, value(cells[move.to]) - danger(replies, next) + approach);
   }

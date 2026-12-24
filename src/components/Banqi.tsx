@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { advance, deal, moveError, outcome, recommend, start } from '../engine/banqi';
-import type { Action, Position, Token } from '../engine/banqi';
+import { advance, columns, deal, moveError, outcome, recommend, start, variants } from '../engine/banqi';
+import type { Action, Position, Token, Variant } from '../engine/banqi';
 import { opposite, pieceLabel, sideLabel } from '../engine/xiangqi';
 import { HorseArt, Icon } from './Art';
 import { PlayFocusButton, usePlayFocus } from './PlayFocus';
@@ -8,7 +8,20 @@ import { RestartDialog } from './RestartDialog';
 import { useSound } from './Sound';
 import { useBoardTap } from './useBoardTap';
 
-const newRound = () => ({ deck: deal(), history: [start()] });
+const variantKey = 'xiangqi-kids-flip-variant';
+function readVariant(): Variant {
+  try {
+    const saved = localStorage.getItem(variantKey);
+    return variants.find(item => item.id === saved)?.id ?? 'half';
+  } catch { return 'half'; }
+}
+
+function newRound(variant: Variant) {
+  const deck = deal(variant);
+  return { deck, history: [start(deck)] };
+}
+type Round = ReturnType<typeof newRound>;
+
 const name = (token: Token) => sideLabel(token.side) + pieceLabel(token);
 const portrait = '(orientation: portrait)';
 function observeRotation(cb: () => void) {
@@ -21,15 +34,17 @@ function Board({ position, disabled, selected, hint, onPick }: {
   position: Position; disabled: boolean; selected: number | null; hint?: number; onPick: (index: number) => void;
 }) {
   const tap = useBoardTap();
-  const vertical = useSyncExternalStore(observeRotation, () => window.matchMedia(portrait).matches);
+  const portraitScreen = useSyncExternalStore(observeRotation, () => window.matchMedia(portrait).matches);
   const [cursor, setCursor] = useState(0);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const { cells, turn, last } = position;
-  const cols = vertical ? 4 : 8;
-  const index = (col: number, row: number) => vertical ? (3 - col) * 8 + row : row * 8 + col;
+  const rows = cells.length / columns;
+  const vertical = portraitScreen && rows !== columns;
+  const cols = vertical ? rows : columns;
+  const index = (col: number, row: number) => vertical ? (rows - 1 - col) * columns + row : row * columns + col;
   return <div className="flip-frame">
-    <div className="flip-grid" role="group" aria-label="翻棋棋盘" {...tap.handlers}>
-      {Array.from({ length: 32 }, (_, order) => {
+    <div className="flip-grid" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }} role="group" aria-label="翻棋棋盘" {...tap.handlers}>
+      {Array.from({ length: cells.length }, (_, order) => {
         const col = order % cols, row = Math.floor(order / cols);
         const i = index(col, row), cell = cells[i];
         const possible = selected !== null && !moveError(cells, turn, selected, i);
@@ -46,7 +61,7 @@ function Board({ position, disabled, selected, hint, onPick }: {
             if (!delta) return;
             event.preventDefault();
             const c = col + delta[0], r = row + delta[1];
-            if (c >= 0 && c < cols && r >= 0 && r < 32 / cols) buttons.current[index(c, r)]?.focus();
+            if (c >= 0 && c < cols && r >= 0 && r < cells.length / cols) buttons.current[index(c, r)]?.focus();
           }}>
           {cell === 'hidden' ? <span className="flip-disc back" aria-hidden="true">
             <svg viewBox="0 0 60 60" fill="none" stroke="currentColor" strokeWidth="1.7">
@@ -76,6 +91,10 @@ function Rules() {
     <p>大吃小，同级也能吃。只能上下左右走一格，不能斜走，也不能吃暗子。</p>
     <h3>兵能吃将，炮要隔一枚</h3>
     <p>兵、卒可以吃将、帅，反过来不行。炮走空格也只走一格，吃子须在同一行或列隔一枚棋，明暗都能当炮架。</p>
+    <details><summary>三种棋盘有什么不同？</summary>
+      <p>半盘用 4×8 格，摆满 32 枚。全盘用 8×8 格，单副随机空出 32 格，双副摆满 64 枚。三种玩法都按大小吃子，整个棋盘都能走。</p>
+      <p>切换棋盘可以再回来接着下。刷新页面会重新洗牌。</p>
+    </details>
     <details><summary>怎么才算赢？</summary>
       <p>吃光对方棋子，或让对方既不能翻也不能走，就赢了。吃掉将或帅还可以继续下。</p>
       <p>同一局面轮到同一方三次，或连续 60 步没有翻棋、吃子，算和棋。</p>
@@ -84,7 +103,13 @@ function Rules() {
 }
 
 export function Banqi({ active }: { active: boolean }) {
-  const [round, setRound] = useState(newRound);
+  const [variant, setVariant] = useState(readVariant);
+  const [rounds, setRounds] = useState<Partial<Record<Variant, Round>>>(() => ({ [variant]: newRound(variant) }));
+  const round = rounds[variant]!;
+  const setRound = useCallback((next: Round) => {
+    setRounds(old => ({ ...old, [variant]: next }));
+  }, [variant]);
+
   const [duo, setDuo] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
   const [hint, setHint] = useState<number>();
@@ -117,7 +142,7 @@ export function Banqi({ active }: { active: boolean }) {
     if (outcome(updated)?.winner) play('win', .14);
     clear();
     setRound({ deck, history: updated });
-  }, [position, deck, history, clear, play]);
+  }, [position, deck, history, clear, play, setRound]);
 
   useEffect(() => { if (!active) setConfirm(false); }, [active]);
   useEffect(() => {
@@ -148,7 +173,7 @@ export function Banqi({ active }: { active: boolean }) {
       if (error) { play('mistake'); setSelected(selected); setMessage(error); }
       else commit({ kind: 'move', from: selected, to: i });
     } else if (cell === 'hidden') commit({ kind: 'flip', to: i });
-    else { play('mistake'); setMessage('先选自己的棋子，再点要去的格子。'); }
+    else { play('mistake'); setMessage(first ? '先选自己的棋子，再点要去的格子。' : '这是空格。点绿色暗子，翻出你的颜色吧。'); }
   }
   function suggest() {
     const action = recommend(position);
@@ -157,15 +182,34 @@ export function Banqi({ active }: { active: boolean }) {
     setSelected(action.kind === 'move' ? action.from : null);
     setMessage(action.kind === 'flip' ? '试试翻开星星标记的暗子吧！' : cells[action.to] ? '选中的棋子能吃掉星星标记的棋子。' : '试着把选中的棋子走到星星处。');
   }
-  function restart() { setConfirm(false); clear(); setRound(newRound()); }
+  function changeVariant(next: Variant) {
+    if (next === variant) return;
+    if (!rounds[next]) {
+      const fresh = newRound(next);
+      setRounds(old => ({ ...old, [next]: fresh }));
+    }
+    setVariant(next);
+    clear();
+    setConfirm(false);
+    try { localStorage.setItem(variantKey, next); } catch { /* Play still works without storage. */ }
+  }
+  function restart() { setConfirm(false); clear(); setRound(newRound(variant)); }
   function undo() {
     const count = !duo && turn === first ? 2 : 1;
     setRound({ deck, history: history.slice(0, Math.max(1, history.length - count)) });
     clear(); play('undo');
   }
-  return <main className="page-width flip-page">
+  return <main className="page-width flip-page" data-variant={variant}>
     <div className="flip-heading">
-      <h1>翻棋 <small>半盘暗棋</small></h1>
+      <h1>翻棋</h1>
+      <div className="flip-variants" role="group" aria-label="棋盘玩法">
+        {variants.map(item => <button type="button" key={item.id} aria-pressed={variant === item.id}
+          onClick={() => changeVariant(item.id)}>{item.title}</button>)}
+      </div>
+      <select className="flip-select" aria-label="棋盘玩法" value={variant}
+        onChange={event => changeVariant(event.target.value as Variant)}>
+        {variants.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
+      </select>
       <div className="mode-switch" role="group" aria-label="翻棋模式">
         {['小棋搭子', '双人同屏'].map((label, i) => <button key={label} className={duo === !!i ? 'active' : ''}
           aria-pressed={duo === !!i} onClick={() => { setDuo(!!i); clear(); }}>{label}</button>)}
@@ -174,21 +218,25 @@ export function Banqi({ active }: { active: boolean }) {
     </div>
     <div className="flip-layout">
       <section className="flip-card">
-        <div className="flip-score">
-          {(['red', 'black'] as const).map(side => <span key={side} className={side} data-turn={turn === side}>
-            <i className={`side-dot ${side}`} />{!first ? '' : duo ? first === side ? '一号 · ' : '二号 · ' : first === side ? '你 · ' : '搭子 · '}
-            {sideLabel(side)} {remaining[side]}
-          </span>)}
-          <small>暗子 {cells.filter(c => c === 'hidden').length} · {steps} 步</small>
+        <div className="flip-play">
+          <div className="flip-score">
+            {(['red', 'black'] as const).map(side => <span key={side} className={side} data-turn={turn === side}>
+              <i className={`side-dot ${side}`} />{!first ? '' : duo ? first === side ? '一号 · ' : '二号 · ' : first === side ? '你 · ' : '搭子 · '}
+              {sideLabel(side)} {remaining[side]}
+            </span>)}
+            <small>暗子 {cells.filter(c => c === 'hidden').length} · {steps} 步</small>
+          </div>
+          <Board key={variant} position={position} disabled={thinking || !!result} selected={selected} hint={hint} onPick={pick} />
         </div>
-        <Board position={position} disabled={thinking || !!result} selected={selected} hint={hint} onPick={pick} />
-        <div className="flip-status" role="status"><strong>{actor}</strong><span>{feedback}</span></div>
-        <div className="flip-tools">
-          <button className="btn secondary" onClick={undo} disabled={!steps}><Icon name="undo" size={17} />悔棋</button>
-          <button className="btn secondary" disabled={!!result || thinking} onClick={suggest}><Icon name="hint" size={17} />提示</button>
-          <button className={result ? 'btn primary' : 'btn secondary'} onClick={() => steps && !result ? setConfirm(true) : restart()}>
-            <Icon name="reset" size={17} />{result ? '再来一局' : '重新开始'}
-          </button>
+        <div className="flip-controls">
+          <div className="flip-status" role="status"><strong>{actor}</strong><span>{feedback}</span></div>
+          <div className="flip-tools">
+            <button className="btn secondary" onClick={undo} disabled={!steps}><Icon name="undo" size={17} />悔棋</button>
+            <button className="btn secondary" disabled={!!result || thinking} onClick={suggest}><Icon name="hint" size={17} />提示</button>
+            <button className={result ? 'btn primary' : 'btn secondary'} onClick={() => steps && !result ? setConfirm(true) : restart()}>
+              <Icon name="reset" size={17} />{result ? '再来一局' : '重新开始'}
+            </button>
+          </div>
         </div>
       </section>
       <Rules />
